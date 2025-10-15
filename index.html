@@ -6,6 +6,8 @@
     <title>Tableau de bord - Remplacement Chaudières 2025</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
     <style>
         * {
             margin: 0;
@@ -29,11 +31,19 @@
             justify-content: space-between;
             align-items: center;
             margin-bottom: 30px;
+            flex-wrap: wrap;
+            gap: 15px;
         }
         
         h1 {
             font-size: 2em;
             color: #1f2937;
+        }
+        
+        .header-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
         }
         
         .upload-btn {
@@ -47,10 +57,28 @@
             display: flex;
             align-items: center;
             gap: 8px;
+            transition: all 0.2s;
         }
         
         .upload-btn:hover {
             background-color: #059669;
+            transform: translateY(-1px);
+        }
+
+        .upload-btn.blue {
+            background-color: #3b82f6;
+        }
+
+        .upload-btn.blue:hover {
+            background-color: #2563eb;
+        }
+
+        .upload-btn.purple {
+            background-color: #8b5cf6;
+        }
+
+        .upload-btn.purple:hover {
+            background-color: #7c3aed;
         }
         
         .upload-zone {
@@ -72,11 +100,31 @@
             border-color: #10b981;
             background-color: #d1fae5;
         }
+
+        .loading-spinner {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 50px;
+            height: 50px;
+            border: 5px solid #f3f4f6;
+            border-radius: 50%;
+            border-top-color: #3b82f6;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
         
         .tabs {
             display: flex;
             gap: 10px;
             margin-bottom: 20px;
+            flex-wrap: wrap;
         }
         
         .tab {
@@ -400,88 +448,124 @@
             width: 20px;
             height: 20px;
         }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .empty-state h2 {
+            font-size: 24px;
+            color: #1f2937;
+            margin-bottom: 12px;
+        }
+
+        .empty-state p {
+            color: #6b7280;
+            margin-bottom: 24px;
+        }
     </style>
 </head>
 <body>
     <div class="container">
-        <div id="upload-screen">
-            <div style="max-width: 600px; margin: 100px auto;">
-                <h1 style="text-align: center; margin-bottom: 40px;">Tableau de bord - Remplacement Chaudières 2025</h1>
-                <div class="upload-zone" id="uploadZone">
-                    <svg style="width: 64px; height: 64px; margin: 0 auto 20px; color: #9ca3af;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                    </svg>
-                    <p style="font-size: 18px; font-weight: 600; color: #4b5563; margin-bottom: 8px;">
-                        Glissez-déposez votre fichier Excel ici
-                    </p>
-                    <p style="font-size: 14px; color: #9ca3af;">
-                        ou cliquez pour sélectionner un fichier
-                    </p>
-                    <input type="file" id="fileInput" accept=".xlsx,.xls" style="display: none;">
-                </div>
-            </div>
-        </div>
-
-        <div id="dashboard" class="hidden">
+        <div id="dashboard">
             <header>
                 <h1>Suivi Remplacement Chaudières 2025</h1>
-                <button class="upload-btn" onclick="document.getElementById('fileInput2').click()">
-                    <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
-                    Actualiser les données
-                </button>
-                <input type="file" id="fileInput2" accept=".xlsx,.xls" style="display: none;">
+                <div class="header-buttons">
+                    <button class="upload-btn blue" onclick="loadDataFromFirebase()" title="Charger depuis Firebase">
+                        <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        Charger Firebase
+                    </button>
+                    <button class="upload-btn purple" onclick="saveDataToFirebase()" title="Sauvegarder dans Firebase">
+                        <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                        </svg>
+                        Sauvegarder Firebase
+                    </button>
+                    <button class="upload-btn" onclick="document.getElementById('fileInput').click()" title="Charger un fichier Excel">
+                        <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        Charger Excel
+                    </button>
+                </div>
+                <input type="file" id="fileInput" accept=".xlsx,.xls" style="display: none;">
             </header>
 
             <div class="tabs" id="tabs"></div>
 
             <div id="dataView">
-                <div class="filter-box">
-                    <div class="filter-title">Filtrer par agence :</div>
-                    <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;" id="agencyFilters"></div>
-                    <div style="display: flex; gap: 10px;">
-                        <button onclick="selectAllAgencies()" style="padding: 8px 16px; background: #3b82f6; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500;">
-                            ✓ Tout sélectionner
+                <div id="emptyState" class="empty-state">
+                    <h2>📊 Aucune donnée chargée</h2>
+                    <p>Chargez des données depuis Firebase ou importez un fichier Excel pour commencer.</p>
+                    <div style="display: flex; gap: 12px; justify-content: center; margin-top: 20px;">
+                        <button class="upload-btn blue" onclick="loadDataFromFirebase()">
+                            <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                            </svg>
+                            Charger depuis Firebase
                         </button>
-                        <button onclick="deselectAllAgencies()" style="padding: 8px 16px; background: #6b7280; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500;">
-                            ✗ Tout désélectionner
+                        <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+                            <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                            </svg>
+                            Importer un fichier Excel
                         </button>
                     </div>
                 </div>
 
-                <div class="stats">
-                    <div class="stat-card">
-                        <div class="stat-label">Total Prévu</div>
-                        <div class="stat-value blue" id="statPrev">0</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-label">Total Réalisé</div>
-                        <div class="stat-value green" id="statReal">0</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-label">Taux de Réalisation</div>
-                        <div class="stat-value purple" id="statTaux">0%</div>
-                    </div>
-                </div>
-
-                <div class="charts">
-                    <div class="chart-card">
-                        <div class="chart-title">Activité Hebdomadaire</div>
-                        <div class="chart-wrapper">
-                            <canvas id="weeklyChart"></canvas>
+                <div id="dataContent" class="hidden">
+                    <div class="filter-box">
+                        <div class="filter-title">Filtrer par agence :</div>
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;" id="agencyFilters"></div>
+                        <div style="display: flex; gap: 10px;">
+                            <button onclick="selectAllAgencies()" style="padding: 8px 16px; background: #3b82f6; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500;">
+                                ✓ Tout sélectionner
+                            </button>
+                            <button onclick="deselectAllAgencies()" style="padding: 8px 16px; background: #6b7280; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500;">
+                                ✗ Tout désélectionner
+                            </button>
                         </div>
                     </div>
-                    <div class="chart-card">
-                        <div class="chart-title">Cumul Progressif</div>
-                        <div class="chart-wrapper">
-                            <canvas id="cumulChart"></canvas>
+
+                    <div class="stats">
+                        <div class="stat-card">
+                            <div class="stat-label">Total Prévu</div>
+                            <div class="stat-value blue" id="statPrev">0</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Total Réalisé</div>
+                            <div class="stat-value green" id="statReal">0</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Taux de Réalisation</div>
+                            <div class="stat-value purple" id="statTaux">0%</div>
                         </div>
                     </div>
-                </div>
 
-                <div id="extraCharts" class="charts"></div>
-                <div id="tableContainer"></div>
+                    <div class="charts">
+                        <div class="chart-card">
+                            <div class="chart-title">Activité Hebdomadaire</div>
+                            <div class="chart-wrapper">
+                                <canvas id="weeklyChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="chart-card">
+                            <div class="chart-title">Cumul Progressif</div>
+                            <div class="chart-wrapper">
+                                <canvas id="cumulChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="extraCharts" class="charts"></div>
+                    <div id="tableContainer"></div>
+                </div>
             </div>
 
             <div id="configView" class="hidden">
@@ -533,8 +617,8 @@
                             </div>
 
                             <div class="form-group">
-                                <label class="form-label" for="databaseURL">Database URL (optionnel)</label>
-                                <input type="text" id="databaseURL" class="form-input" placeholder="https://mon-projet.firebaseio.com">
+                                <label class="form-label" for="databaseURL">Database URL (optionnel pour Firestore)</label>
+                                <input type="text" id="databaseURL" class="form-input" placeholder="Laisser vide si vous utilisez Firestore">
                             </div>
                         </div>
 
@@ -546,6 +630,13 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
                                     </svg>
                                     Enregistrer
+                                </button>
+
+                                <button class="btn btn-success" onclick="testFirebaseConnection()">
+                                    <svg class="settings-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    Tester la connexion
                                 </button>
 
                                 <button class="btn btn-success" onclick="exportFirebaseConfig()">
@@ -573,7 +664,7 @@
                         </div>
 
                         <div class="alert alert-info">
-                            <strong>ℹ️ Information :</strong> Ces paramètres sont stockés localement dans votre navigateur. Vous pouvez les exporter au format JSON pour les sauvegarder ou les partager.
+                            <strong>ℹ️ Information :</strong> Cette application utilise <strong>Firestore</strong> (pas Realtime Database). Les données seront stockées dans la collection "chaudieres" sous le document "data2025". Assurez-vous d'avoir configuré les bonnes règles de sécurité dans Firestore.
                         </div>
                     </div>
                 </div>
@@ -587,35 +678,19 @@
         let selectedAgencies = new Set();
         let charts = {};
         let currentView = 'data';
+        let firebaseApp = null;
+        let firestore = null;
 
-        const uploadZone = document.getElementById('uploadZone');
+        // Initialiser Firebase au chargement de la page
+        window.addEventListener('DOMContentLoaded', function() {
+            console.log('Page chargée, initialisation Firebase...');
+            renderTabs();
+            initializeFirebase();
+        });
+
         const fileInput = document.getElementById('fileInput');
-        const fileInput2 = document.getElementById('fileInput2');
-
-        uploadZone.onclick = () => fileInput.click();
-        
-        uploadZone.ondragover = (e) => {
-            e.preventDefault();
-            uploadZone.classList.add('active');
-        };
-        
-        uploadZone.ondragleave = () => {
-            uploadZone.classList.remove('active');
-        };
-        
-        uploadZone.ondrop = (e) => {
-            e.preventDefault();
-            uploadZone.classList.remove('active');
-            const file = e.dataTransfer.files[0];
-            if (file) loadFile(file);
-        };
 
         fileInput.onchange = (e) => {
-            const file = e.target.files[0];
-            if (file) loadFile(file);
-        };
-
-        fileInput2.onchange = (e) => {
             const file = e.target.files[0];
             if (file) loadFile(file);
         };
@@ -633,18 +708,14 @@
         function processWorkbook(workbook) {
             allData = {};
 
-            // Parcourir toutes les feuilles du classeur
             workbook.SheetNames.forEach(sheetName => {
                 const sheet = workbook.Sheets[sheetName];
                 const rawData = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
 
                 if (rawData.length > 2) {
-                    // Les en-têtes des sites sont sur la première ligne (ligne 0)
                     const headers = rawData[0];
                     const sites = [];
 
-                    // Parcourir les colonnes pour trouver les sites
-                    // Les sites commencent à la colonne 3 (index 3)
                     for (let i = 3; i < headers.length; i += 2) {
                         if (headers[i] && headers[i] !== 'TOTAL' && headers[i] !== '') {
                             sites.push({
@@ -656,10 +727,8 @@
                     }
 
                     const weeklyData = [];
-                    // Les données commencent à la ligne 2 (après les 2 lignes d'en-têtes)
                     for (let i = 2; i < rawData.length; i++) {
                         const row = rawData[i];
-                        // Vérifier que la ligne contient des données valides
                         if (row[0] && row[1]) {
                             const weekData = {
                                 week: row[0],
@@ -670,21 +739,17 @@
                                 sites: {}
                             };
 
-                            // Récupérer les données pour chaque site
                             sites.forEach(site => {
                                 const prev = Number(row[site.prevCol]) || 0;
                                 const real = Number(row[site.realCol]) || 0;
                                 weekData.sites[site.name] = { prev, real };
                             });
 
-                            // Calculer les totaux à partir des colonnes TOTAL
-                            // Trouver la colonne TOTAL
                             const totalIndex = headers.indexOf('TOTAL');
                             if (totalIndex !== -1) {
                                 weekData.totalPrev = Number(row[totalIndex]) || 0;
                                 weekData.totalReal = Number(row[totalIndex + 1]) || 0;
                             } else {
-                                // Si pas de colonne TOTAL, calculer manuellement
                                 weekData.totalPrev = sites.reduce((sum, site) => 
                                     sum + (Number(row[site.prevCol]) || 0), 0);
                                 weekData.totalReal = sites.reduce((sum, site) => 
@@ -695,7 +760,6 @@
                         }
                     }
 
-                    // Normaliser le nom de la feuille pour l'affichage
                     let displayName = sheetName;
                     if (sheetName === 'SYNTHSE GLOBALE') {
                         displayName = 'SYNTHÈSE GLOBALE';
@@ -705,22 +769,144 @@
                 }
             });
 
-            document.getElementById('upload-screen').classList.add('hidden');
-            document.getElementById('dashboard').classList.remove('hidden');
-            
-            // Définir le premier onglet comme actif
             currentClient = Object.keys(allData)[0];
+            currentView = 'data';
+            
+            // Masquer l'état vide et afficher le contenu
+            document.getElementById('emptyState').classList.add('hidden');
+            document.getElementById('dataContent').classList.remove('hidden');
             
             renderTabs();
             renderAgencyFilters();
+            switchView();
             updateDashboard();
+        }
+
+        // Fonctions Firebase
+        function initializeFirebase() {
+            const savedConfig = localStorage.getItem('firebaseConfig');
+            if (savedConfig) {
+                try {
+                    const config = JSON.parse(savedConfig);
+                    console.log('Configuration trouvée:', config);
+                    
+                    if (config.apiKey && config.projectId) {
+                        console.log('Configuration Firebase valide, initialisation...');
+                        
+                        // Vérifier si Firebase est déjà initialisé
+                        if (!firebaseApp) {
+                            firebaseApp = firebase.initializeApp(config);
+                            firestore = firebase.firestore();
+                            console.log('Firestore initialisé avec succès');
+                        }
+                        
+                        // Charger automatiquement les données
+                        loadDataFromFirebase(true); // true = chargement automatique silencieux
+                    } else {
+                        console.log('Configuration Firebase incomplète:', config);
+                    }
+                } catch (error) {
+                    console.error('Erreur lors de l\'initialisation Firebase:', error);
+                }
+            } else {
+                console.log('Aucune configuration Firebase trouvée');
+            }
+        }
+
+        function loadDataFromFirebase(autoLoad = false) {
+            if (!firestore) {
+                if (!autoLoad) {
+                    alert('⚠️ Firebase n\'est pas configuré. Veuillez configurer Firebase dans l\'onglet Configuration.');
+                    currentView = 'config';
+                    renderTabs();
+                    switchView();
+                    loadFirebaseConfig();
+                }
+                return;
+            }
+
+            console.log('Chargement des données depuis Firestore...');
+            const docRef = firestore.collection('chaudieres').doc('data2025');
+
+            docRef.get()
+                .then((doc) => {
+                    console.log('Réponse Firestore:', doc.exists);
+                    
+                    if (doc.exists) {
+                        const data = doc.data();
+                        console.log('Données trouvées dans Firestore:', data);
+                        allData = data.sheets || data;
+                        
+                        currentClient = Object.keys(allData)[0];
+                        currentView = 'data';
+                        
+                        // Masquer l'état vide et afficher le contenu
+                        document.getElementById('emptyState').classList.add('hidden');
+                        document.getElementById('dataContent').classList.remove('hidden');
+                        
+                        renderTabs();
+                        renderAgencyFilters();
+                        switchView();
+                        updateDashboard();
+                        
+                        if (!autoLoad) {
+                            alert('✅ Données chargées depuis Firestore avec succès !');
+                        }
+                    } else {
+                        console.log('Aucune donnée trouvée dans Firestore');
+                        if (!autoLoad) {
+                            alert('ℹ️ Aucune donnée trouvée dans Firestore. Veuillez charger un fichier Excel ou vérifier que vous avez bien sauvegardé des données.');
+                        }
+                    }
+                })
+                .catch((error) => {
+                    console.error('Erreur lors du chargement depuis Firestore:', error);
+                    if (!autoLoad) {
+                        alert('❌ Erreur lors du chargement des données depuis Firestore: ' + error.message + '\n\nVérifiez vos règles de sécurité Firestore.');
+                    }
+                });
+        }
+
+        function saveDataToFirebase() {
+            if (!firestore) {
+                alert('⚠️ Firebase n\'est pas configuré. Veuillez configurer Firebase dans l\'onglet Configuration.');
+                currentView = 'config';
+                renderTabs();
+                switchView();
+                loadFirebaseConfig();
+                return;
+            }
+
+            if (!allData) {
+                alert('⚠️ Aucune donnée à sauvegarder. Veuillez d\'abord charger un fichier Excel.');
+                return;
+            }
+
+            if (confirm('💾 Voulez-vous sauvegarder les données actuelles dans Firestore ?\n\nCela écrasera les données existantes.')) {
+                console.log('Sauvegarde des données dans Firestore...');
+                const docRef = firestore.collection('chaudieres').doc('data2025');
+                
+                docRef.set({
+                    sheets: allData,
+                    lastUpdate: firebase.firestore.FieldValue.serverTimestamp()
+                })
+                    .then(() => {
+                        console.log('Données sauvegardées avec succès');
+                        alert('✅ Données sauvegardées avec succès dans Firestore !\n\nVous pouvez maintenant les charger à tout moment avec le bouton "Charger Firebase".');
+                    })
+                    .catch((error) => {
+                        console.error('Erreur lors de la sauvegarde:', error);
+                        alert('❌ Erreur lors de la sauvegarde dans Firestore: ' + error.message + '\n\nVérifiez vos règles de sécurité Firestore. Pour tester, utilisez:\n\nrules_version = \'2\';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /{document=**} {\n      allow read, write: if true;\n    }\n  }\n}');
+                    });
+            }
         }
 
         function renderTabs() {
             const tabsContainer = document.getElementById('tabs');
             tabsContainer.innerHTML = '';
 
-            if (allData) {
+            // Onglets de données seulement si on a des données
+            if (allData && Object.keys(allData).length > 0) {
                 Object.keys(allData).forEach(sheetName => {
                     const button = document.createElement('button');
                     button.className = 'tab' + (sheetName === currentClient && currentView === 'data' ? ' active' : '');
@@ -738,6 +924,7 @@
                 });
             }
 
+            // Onglet Configuration toujours visible
             const configButton = document.createElement('button');
             configButton.className = 'tab' + (currentView === 'config' ? ' active' : '');
             configButton.innerHTML = `
@@ -760,6 +947,15 @@
             if (currentView === 'data') {
                 document.getElementById('dataView').classList.remove('hidden');
                 document.getElementById('configView').classList.add('hidden');
+                
+                // Afficher le contenu ou l'état vide selon si on a des données
+                if (allData && Object.keys(allData).length > 0) {
+                    document.getElementById('emptyState').classList.add('hidden');
+                    document.getElementById('dataContent').classList.remove('hidden');
+                } else {
+                    document.getElementById('emptyState').classList.remove('hidden');
+                    document.getElementById('dataContent').classList.add('hidden');
+                }
             } else {
                 document.getElementById('dataView').classList.add('hidden');
                 document.getElementById('configView').classList.remove('hidden');
@@ -791,6 +987,32 @@
             }, 3000);
 
             updateConfigStatus();
+            
+            if (firebaseApp) {
+                firebaseApp.delete().then(() => {
+                    firebaseApp = null;
+                    firestore = null;
+                    initializeFirebase();
+                });
+            } else {
+                initializeFirebase();
+            }
+        }
+
+        function testFirebaseConnection() {
+            if (!firestore) {
+                alert('⚠️ Firebase n\'est pas configuré. Veuillez d\'abord enregistrer votre configuration.');
+                return;
+            }
+
+            // Tester la connexion en essayant de lire un document
+            firestore.collection('chaudieres').doc('data2025').get()
+                .then(() => {
+                    alert('✅ Connexion Firestore réussie !');
+                })
+                .catch((error) => {
+                    alert('❌ Erreur de connexion Firestore: ' + error.message + '\n\nVérifiez vos règles de sécurité.');
+                });
         }
 
         function loadFirebaseConfig() {
