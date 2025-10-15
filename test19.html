@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tableau de bord - Remplacement Chaudières 2025</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: #f9fafb;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+        
+        h1 {
+            font-size: 2em;
+            color: #1f2937;
+        }
+        
+        .upload-btn {
+            background-color: #10b981;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .upload-btn:hover {
+            background-color: #059669;
+        }
+        
+        .upload-zone {
+            background: white;
+            border: 2px dashed #d1d5db;
+            border-radius: 12px;
+            padding: 60px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .upload-zone:hover {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        
+        .upload-zone.active {
+            border-color: #10b981;
+            background-color: #d1fae5;
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .tab {
+            padding: 12px 24px;
+            background: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            color: #4b5563;
+            transition: all 0.3s;
+        }
+        
+        .tab.active {
+            background-color: #3b82f6;
+            color: white;
+        }
+        
+        .tab:hover {
+            background-color: #f3f4f6;
+        }
+        
+        .tab.active:hover {
+            background-color: #2563eb;
+        }
+        
+        .filter-box {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .filter-title {
+            font-weight: 600;
+            color: #4b5563;
+            font-size: 16px;
+            margin-bottom: 12px;
+        }
+        
+        .filter-checkbox {
+            display: none;
+        }
+        
+        .filter-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 16px;
+            background: #f3f4f6;
+            border: 2px solid #d1d5db;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            color: #374151;
+            transition: all 0.2s;
+            user-select: none;
+        }
+        
+        .filter-label:hover {
+            background: #e5e7eb;
+            border-color: #9ca3af;
+        }
+        
+        .filter-checkbox:checked + .filter-label {
+            background: #3b82f6;
+            border-color: #2563eb;
+            color: white;
+        }
+        
+        .filter-checkbox:checked + .filter-label:hover {
+            background: #2563eb;
+        }
+        
+        .filter-label::before {
+            content: '○';
+            font-size: 18px;
+            line-height: 1;
+        }
+        
+        .filter-checkbox:checked + .filter-label::before {
+            content: '●';
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .stat-label {
+            font-size: 14px;
+            color: #6b7280;
+            margin-bottom: 8px;
+        }
+        
+        .stat-value {
+            font-size: 36px;
+            font-weight: bold;
+        }
+        
+        .stat-value.blue { color: #3b82f6; }
+        .stat-value.green { color: #10b981; }
+        .stat-value.purple { color: #8b5cf6; }
+        
+        .charts {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .chart-card {
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .chart-title {
+            font-size: 20px;
+            font-weight: bold;
+            color: #1f2937;
+            margin-bottom: 20px;
+        }
+        
+        .chart-wrapper {
+            position: relative;
+            height: 350px;
+            overflow-x: auto;
+        }
+        
+        .chart-wrapper canvas {
+            display: block;
+        }
+        
+        table {
+            width: 100%;
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        th {
+            background-color: #f9fafb;
+            padding: 12px;
+            text-align: left;
+            font-size: 12px;
+            color: #6b7280;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+        
+        td {
+            padding: 12px;
+            border-top: 1px solid #f3f4f6;
+        }
+        
+        .hidden {
+            display: none;
+        }
+
+        .config-container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .config-card {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .config-section {
+            margin-bottom: 30px;
+        }
+
+        .config-section h2 {
+            font-size: 18px;
+            color: #1f2937;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e5e7eb;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 8px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background-color: #3b82f6;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: #2563eb;
+        }
+
+        .btn-success {
+            background-color: #10b981;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background-color: #059669;
+        }
+
+        .btn-secondary {
+            background-color: #6b7280;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background-color: #4b5563;
+        }
+
+        .btn-danger {
+            background-color: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background-color: #dc2626;
+        }
+
+        .alert {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .alert-success {
+            background-color: #d1fae5;
+            color: #065f46;
+            border: 1px solid #10b981;
+        }
+
+        .alert-info {
+            background-color: #dbeafe;
+            color: #1e40af;
+            border: 1px solid #3b82f6;
+        }
+
+        .config-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .status-connected {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+
+        .status-disconnected {
+            background-color: #fee2e2;
+            color: #991b1b;
+        }
+
+        .settings-icon {
+            width: 20px;
+            height: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="upload-screen">
+            <div style="max-width: 600px; margin: 100px auto;">
+                <h1 style="text-align: center; margin-bottom: 40px;">Tableau de bord - Remplacement Chaudières 2025</h1>
+                <div class="upload-zone" id="uploadZone">
+                    <svg style="width: 64px; height: 64px; margin: 0 auto 20px; color: #9ca3af;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                    </svg>
+                    <p style="font-size: 18px; font-weight: 600; color: #4b5563; margin-bottom: 8px;">
+                        Glissez-déposez votre fichier Excel ici
+                    </p>
+                    <p style="font-size: 14px; color: #9ca3af;">
+                        ou cliquez pour sélectionner un fichier
+                    </p>
+                    <input type="file" id="fileInput" accept=".xlsx,.xls" style="display: none;">
+                </div>
+            </div>
+        </div>
+
+        <div id="dashboard" class="hidden">
+            <header>
+                <h1>Suivi Remplacement Chaudières 2025</h1>
+                <button class="upload-btn" onclick="document.getElementById('fileInput2').click()">
+                    <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    Actualiser les données
+                </button>
+                <input type="file" id="fileInput2" accept=".xlsx,.xls" style="display: none;">
+            </header>
+
+            <div class="tabs" id="tabs"></div>
+
+            <div id="dataView">
+                <div class="filter-box">
+                    <div class="filter-title">Filtrer par agence :</div>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;" id="agencyFilters"></div>
+                    <div style="display: flex; gap: 10px;">
+                        <button onclick="selectAllAgencies()" style="padding: 8px 16px; background: #3b82f6; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500;">
+                            ✓ Tout sélectionner
+                        </button>
+                        <button onclick="deselectAllAgencies()" style="padding: 8px 16px; background: #6b7280; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500;">
+                            ✗ Tout désélectionner
+                        </button>
+                    </div>
+                </div>
+
+                <div class="stats">
+                    <div class="stat-card">
+                        <div class="stat-label">Total Prévu</div>
+                        <div class="stat-value blue" id="statPrev">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Total Réalisé</div>
+                        <div class="stat-value green" id="statReal">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Taux de Réalisation</div>
+                        <div class="stat-value purple" id="statTaux">0%</div>
+                    </div>
+                </div>
+
+                <div class="charts">
+                    <div class="chart-card">
+                        <div class="chart-title">Activité Hebdomadaire</div>
+                        <div class="chart-wrapper">
+                            <canvas id="weeklyChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <div class="chart-title">Cumul Progressif</div>
+                        <div class="chart-wrapper">
+                            <canvas id="cumulChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="extraCharts" class="charts"></div>
+                <div id="tableContainer"></div>
+            </div>
+
+            <div id="configView" class="hidden">
+                <div class="config-container">
+                    <div class="config-card">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                            <h1 style="font-size: 24px;">Configuration Firebase</h1>
+                            <div class="config-status" id="configStatus">
+                                <span>●</span>
+                                <span id="statusText">Non configuré</span>
+                            </div>
+                        </div>
+
+                        <div id="successAlert" class="alert alert-success hidden">
+                            ✓ Configuration sauvegardée avec succès !
+                        </div>
+
+                        <div class="config-section">
+                            <h2>Paramètres de connexion</h2>
+                            
+                            <div class="form-group">
+                                <label class="form-label" for="apiKey">API Key</label>
+                                <input type="text" id="apiKey" class="form-input" placeholder="AIzaSy...">
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="authDomain">Auth Domain</label>
+                                <input type="text" id="authDomain" class="form-input" placeholder="mon-projet.firebaseapp.com">
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="projectId">Project ID</label>
+                                <input type="text" id="projectId" class="form-input" placeholder="mon-projet">
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="storageBucket">Storage Bucket</label>
+                                <input type="text" id="storageBucket" class="form-input" placeholder="mon-projet.appspot.com">
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="messagingSenderId">Messaging Sender ID</label>
+                                <input type="text" id="messagingSenderId" class="form-input" placeholder="123456789">
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="appId">App ID</label>
+                                <input type="text" id="appId" class="form-input" placeholder="1:123456789:web:abc...">
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="databaseURL">Database URL (optionnel)</label>
+                                <input type="text" id="databaseURL" class="form-input" placeholder="https://mon-projet.firebaseio.com">
+                            </div>
+                        </div>
+
+                        <div class="config-section">
+                            <h2>Actions</h2>
+                            <div class="button-group">
+                                <button class="btn btn-primary" onclick="saveFirebaseConfig()">
+                                    <svg class="settings-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+                                    </svg>
+                                    Enregistrer
+                                </button>
+
+                                <button class="btn btn-success" onclick="exportFirebaseConfig()">
+                                    <svg class="settings-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
+                                    Exporter (JSON)
+                                </button>
+
+                                <button class="btn btn-secondary" onclick="document.getElementById('importConfigFile').click()">
+                                    <svg class="settings-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                                    </svg>
+                                    Importer (JSON)
+                                </button>
+                                <input type="file" id="importConfigFile" accept=".json" style="display: none;" onchange="importFirebaseConfig(event)">
+
+                                <button class="btn btn-danger" onclick="clearFirebaseConfig()">
+                                    <svg class="settings-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                    Effacer
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-info">
+                            <strong>ℹ️ Information :</strong> Ces paramètres sont stockés localement dans votre navigateur. Vous pouvez les exporter au format JSON pour les sauvegarder ou les partager.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allData = null;
+        let currentClient = null;
+        let selectedAgencies = new Set();
+        let charts = {};
+        let currentView = 'data';
+
+        const uploadZone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileInput2 = document.getElementById('fileInput2');
+
+        uploadZone.onclick = () => fileInput.click();
+        
+        uploadZone.ondragover = (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('active');
+        };
+        
+        uploadZone.ondragleave = () => {
+            uploadZone.classList.remove('active');
+        };
+        
+        uploadZone.ondrop = (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('active');
+            const file = e.dataTransfer.files[0];
+            if (file) loadFile(file);
+        };
+
+        fileInput.onchange = (e) => {
+            const file = e.target.files[0];
+            if (file) loadFile(file);
+        };
+
+        fileInput2.onchange = (e) => {
+            const file = e.target.files[0];
+            if (file) loadFile(file);
+        };
+
+        function loadFile(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                processWorkbook(workbook);
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function processWorkbook(workbook) {
+            allData = {};
+
+            // Parcourir toutes les feuilles du classeur
+            workbook.SheetNames.forEach(sheetName => {
+                const sheet = workbook.Sheets[sheetName];
+                const rawData = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+                if (rawData.length > 2) {
+                    // Les en-têtes des sites sont sur la première ligne (ligne 0)
+                    const headers = rawData[0];
+                    const sites = [];
+
+                    // Parcourir les colonnes pour trouver les sites
+                    // Les sites commencent à la colonne 3 (index 3)
+                    for (let i = 3; i < headers.length; i += 2) {
+                        if (headers[i] && headers[i] !== 'TOTAL' && headers[i] !== '') {
+                            sites.push({
+                                name: headers[i],
+                                prevCol: i,
+                                realCol: i + 1
+                            });
+                        }
+                    }
+
+                    const weeklyData = [];
+                    // Les données commencent à la ligne 2 (après les 2 lignes d'en-têtes)
+                    for (let i = 2; i < rawData.length; i++) {
+                        const row = rawData[i];
+                        // Vérifier que la ligne contient des données valides
+                        if (row[0] && row[1]) {
+                            const weekData = {
+                                week: row[0],
+                                dateDebut: row[1],
+                                dateFin: row[2],
+                                totalPrev: 0,
+                                totalReal: 0,
+                                sites: {}
+                            };
+
+                            // Récupérer les données pour chaque site
+                            sites.forEach(site => {
+                                const prev = Number(row[site.prevCol]) || 0;
+                                const real = Number(row[site.realCol]) || 0;
+                                weekData.sites[site.name] = { prev, real };
+                            });
+
+                            // Calculer les totaux à partir des colonnes TOTAL
+                            // Trouver la colonne TOTAL
+                            const totalIndex = headers.indexOf('TOTAL');
+                            if (totalIndex !== -1) {
+                                weekData.totalPrev = Number(row[totalIndex]) || 0;
+                                weekData.totalReal = Number(row[totalIndex + 1]) || 0;
+                            } else {
+                                // Si pas de colonne TOTAL, calculer manuellement
+                                weekData.totalPrev = sites.reduce((sum, site) => 
+                                    sum + (Number(row[site.prevCol]) || 0), 0);
+                                weekData.totalReal = sites.reduce((sum, site) => 
+                                    sum + (Number(row[site.realCol]) || 0), 0);
+                            }
+
+                            weeklyData.push(weekData);
+                        }
+                    }
+
+                    // Normaliser le nom de la feuille pour l'affichage
+                    let displayName = sheetName;
+                    if (sheetName === 'SYNTHSE GLOBALE') {
+                        displayName = 'SYNTHÈSE GLOBALE';
+                    }
+                    
+                    allData[displayName] = { sites, weeklyData, originalName: sheetName };
+                }
+            });
+
+            document.getElementById('upload-screen').classList.add('hidden');
+            document.getElementById('dashboard').classList.remove('hidden');
+            
+            // Définir le premier onglet comme actif
+            currentClient = Object.keys(allData)[0];
+            
+            renderTabs();
+            renderAgencyFilters();
+            updateDashboard();
+        }
+
+        function renderTabs() {
+            const tabsContainer = document.getElementById('tabs');
+            tabsContainer.innerHTML = '';
+
+            if (allData) {
+                Object.keys(allData).forEach(sheetName => {
+                    const button = document.createElement('button');
+                    button.className = 'tab' + (sheetName === currentClient && currentView === 'data' ? ' active' : '');
+                    button.textContent = sheetName;
+                    button.onclick = () => {
+                        currentClient = sheetName;
+                        currentView = 'data';
+                        selectedAgencies.clear();
+                        renderTabs();
+                        renderAgencyFilters();
+                        switchView();
+                        updateDashboard();
+                    };
+                    tabsContainer.appendChild(button);
+                });
+            }
+
+            const configButton = document.createElement('button');
+            configButton.className = 'tab' + (currentView === 'config' ? ' active' : '');
+            configButton.innerHTML = `
+                <svg class="settings-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display: inline; vertical-align: middle; margin-right: 5px;">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                Configuration Firebase
+            `;
+            configButton.onclick = () => {
+                currentView = 'config';
+                renderTabs();
+                switchView();
+                loadFirebaseConfig();
+            };
+            tabsContainer.appendChild(configButton);
+        }
+
+        function switchView() {
+            if (currentView === 'data') {
+                document.getElementById('dataView').classList.remove('hidden');
+                document.getElementById('configView').classList.add('hidden');
+            } else {
+                document.getElementById('dataView').classList.add('hidden');
+                document.getElementById('configView').classList.remove('hidden');
+            }
+        }
+
+        function saveFirebaseConfig() {
+            const config = {
+                apiKey: document.getElementById('apiKey').value,
+                authDomain: document.getElementById('authDomain').value,
+                projectId: document.getElementById('projectId').value,
+                storageBucket: document.getElementById('storageBucket').value,
+                messagingSenderId: document.getElementById('messagingSenderId').value,
+                appId: document.getElementById('appId').value,
+                databaseURL: document.getElementById('databaseURL').value
+            };
+
+            if (!config.apiKey || !config.projectId) {
+                alert('⚠️ Veuillez remplir au minimum l\'API Key et le Project ID');
+                return;
+            }
+
+            localStorage.setItem('firebaseConfig', JSON.stringify(config));
+            
+            const successAlert = document.getElementById('successAlert');
+            successAlert.classList.remove('hidden');
+            setTimeout(() => {
+                successAlert.classList.add('hidden');
+            }, 3000);
+
+            updateConfigStatus();
+        }
+
+        function loadFirebaseConfig() {
+            const savedConfig = localStorage.getItem('firebaseConfig');
+            if (savedConfig) {
+                const config = JSON.parse(savedConfig);
+                document.getElementById('apiKey').value = config.apiKey || '';
+                document.getElementById('authDomain').value = config.authDomain || '';
+                document.getElementById('projectId').value = config.projectId || '';
+                document.getElementById('storageBucket').value = config.storageBucket || '';
+                document.getElementById('messagingSenderId').value = config.messagingSenderId || '';
+                document.getElementById('appId').value = config.appId || '';
+                document.getElementById('databaseURL').value = config.databaseURL || '';
+            }
+            updateConfigStatus();
+        }
+
+        function exportFirebaseConfig() {
+            const savedConfig = localStorage.getItem('firebaseConfig');
+            if (!savedConfig) {
+                alert('⚠️ Aucune configuration à exporter');
+                return;
+            }
+
+            const config = JSON.parse(savedConfig);
+            const dataStr = JSON.stringify(config, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            
+            const url = URL.createObjectURL(dataBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'firebase-config.json';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        function importFirebaseConfig(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const config = JSON.parse(e.target.result);
+                    
+                    if (!config.apiKey || !config.projectId) {
+                        alert('⚠️ Le fichier JSON ne contient pas les champs requis (apiKey, projectId)');
+                        return;
+                    }
+
+                    document.getElementById('apiKey').value = config.apiKey || '';
+                    document.getElementById('authDomain').value = config.authDomain || '';
+                    document.getElementById('projectId').value = config.projectId || '';
+                    document.getElementById('storageBucket').value = config.storageBucket || '';
+                    document.getElementById('messagingSenderId').value = config.messagingSenderId || '';
+                    document.getElementById('appId').value = config.appId || '';
+                    document.getElementById('databaseURL').value = config.databaseURL || '';
+
+                    localStorage.setItem('firebaseConfig', JSON.stringify(config));
+                    
+                    const successAlert = document.getElementById('successAlert');
+                    successAlert.classList.remove('hidden');
+                    setTimeout(() => {
+                        successAlert.classList.add('hidden');
+                    }, 3000);
+
+                    updateConfigStatus();
+                } catch (error) {
+                    alert('❌ Erreur lors de la lecture du fichier JSON : ' + error.message);
+                }
+            };
+            reader.readAsText(file);
+            
+            event.target.value = '';
+        }
+
+        function clearFirebaseConfig() {
+            if (confirm('⚠️ Êtes-vous sûr de vouloir effacer la configuration Firebase ?')) {
+                localStorage.removeItem('firebaseConfig');
+                document.getElementById('apiKey').value = '';
+                document.getElementById('authDomain').value = '';
+                document.getElementById('projectId').value = '';
+                document.getElementById('storageBucket').value = '';
+                document.getElementById('messagingSenderId').value = '';
+                document.getElementById('appId').value = '';
+                document.getElementById('databaseURL').value = '';
+                updateConfigStatus();
+            }
+        }
+
+        function updateConfigStatus() {
+            const savedConfig = localStorage.getItem('firebaseConfig');
+            const statusElement = document.getElementById('configStatus');
+            const statusText = document.getElementById('statusText');
+            
+            if (savedConfig) {
+                const config = JSON.parse(savedConfig);
+                if (config.apiKey && config.projectId) {
+                    statusElement.className = 'config-status status-connected';
+                    statusText.textContent = 'Configuré';
+                    return;
+                }
+            }
+            
+            statusElement.className = 'config-status status-disconnected';
+            statusText.textContent = 'Non configuré';
+        }
+
+        function renderAgencyFilters() {
+            if (!allData || !allData[currentClient]) return;
+            const data = allData[currentClient];
+            const container = document.getElementById('agencyFilters');
+            container.innerHTML = '';
+
+            if (data.sites.length === 0) return;
+
+            if (selectedAgencies.size === 0) {
+                data.sites.forEach(site => selectedAgencies.add(site.name));
+            }
+
+            data.sites.forEach(site => {
+                const wrapper = document.createElement('div');
+                wrapper.style.display = 'inline-block';
+                
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.className = 'filter-checkbox';
+                checkbox.id = `agency-${site.name.replace(/\s/g, '-')}`;
+                checkbox.checked = selectedAgencies.has(site.name);
+                checkbox.onchange = () => {
+                    if (checkbox.checked) {
+                        selectedAgencies.add(site.name);
+                    } else {
+                        selectedAgencies.delete(site.name);
+                    }
+                    updateDashboard();
+                };
+
+                const label = document.createElement('label');
+                label.className = 'filter-label';
+                label.htmlFor = checkbox.id;
+                label.textContent = site.name;
+
+                wrapper.appendChild(checkbox);
+                wrapper.appendChild(label);
+                container.appendChild(wrapper);
+            });
+        }
+
+        function selectAllAgencies() {
+            if (!allData || !allData[currentClient]) return;
+            const data = allData[currentClient];
+            selectedAgencies.clear();
+            data.sites.forEach(site => selectedAgencies.add(site.name));
+            renderAgencyFilters();
+            updateDashboard();
+        }
+
+        function deselectAllAgencies() {
+            selectedAgencies.clear();
+            
+            if (!allData || !allData[currentClient]) return;
+            const data = allData[currentClient];
+            const container = document.getElementById('agencyFilters');
+            container.innerHTML = '';
+
+            if (data.sites.length > 0) {
+                data.sites.forEach(site => {
+                    const wrapper = document.createElement('div');
+                    wrapper.style.display = 'inline-block';
+                    
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.className = 'filter-checkbox';
+                    checkbox.id = `agency-${site.name.replace(/\s/g, '-')}`;
+                    checkbox.checked = false;
+                    checkbox.onchange = () => {
+                        if (checkbox.checked) {
+                            selectedAgencies.add(site.name);
+                        } else {
+                            selectedAgencies.delete(site.name);
+                        }
+                        updateDashboard();
+                    };
+
+                    const label = document.createElement('label');
+                    label.className = 'filter-label';
+                    label.htmlFor = checkbox.id;
+                    label.textContent = site.name;
+
+                    wrapper.appendChild(checkbox);
+                    wrapper.appendChild(label);
+                    container.appendChild(wrapper);
+                });
+            }
+            
+            updateDashboard();
+        }
+
+        function getFilteredData(data) {
+            if (!data) return { sites: [], weeklyData: [] };
+            if (selectedAgencies.size === 0) {
+                return {
+                    sites: [],
+                    weeklyData: data.weeklyData.map(week => ({
+                        ...week,
+                        sites: {},
+                        totalPrev: 0,
+                        totalReal: 0
+                    }))
+                };
+            }
+
+            const filteredWeeklyData = data.weeklyData.map(week => {
+                let totalPrev = 0;
+                let totalReal = 0;
+                const filteredSites = {};
+
+                data.sites.forEach(site => {
+                    if (selectedAgencies.has(site.name)) {
+                        const siteData = week.sites[site.name] || { prev: 0, real: 0 };
+                        filteredSites[site.name] = siteData;
+                        totalPrev += siteData.prev;
+                        totalReal += siteData.real;
+                    }
+                });
+
+                return {
+                    ...week,
+                    sites: filteredSites,
+                    totalPrev,
+                    totalReal
+                };
+            });
+
+            const filteredSites = data.sites.filter(site => 
+                selectedAgencies.has(site.name)
+            );
+
+            return {
+                sites: filteredSites,
+                weeklyData: filteredWeeklyData
+            };
+        }
+
+        function updateDashboard() {
+            if (!allData || !allData[currentClient]) return;
+            const rawData = allData[currentClient];
+            const data = getFilteredData(rawData);
+            
+            const totalPrev = data.weeklyData.reduce((sum, w) => sum + w.totalPrev, 0);
+            const totalReal = data.weeklyData.reduce((sum, w) => sum + w.totalReal, 0);
+            const taux = totalPrev > 0 ? Math.round((totalReal / totalPrev) * 100) : 0;
+
+            document.getElementById('statPrev').textContent = totalPrev;
+            document.getElementById('statReal').textContent = totalReal;
+            document.getElementById('statTaux').textContent = taux + '%';
+
+            renderWeeklyChart(data);
+            renderCumulChart(data);
+            
+            if (currentClient === 'SYNTHÈSE GLOBALE' && selectedAgencies.size > 0) {
+                renderExtraCharts(data);
+            } else {
+                document.getElementById('extraCharts').innerHTML = '';
+            }
+            
+            renderTable(data);
+        }
+
+        function renderWeeklyChart(data) {
+            if (charts.weekly) {
+                charts.weekly.destroy();
+            }
+
+            const canvas = document.getElementById('weeklyChart');
+            const ctx = canvas.getContext('2d');
+            
+            const weeksCount = data.weeklyData.length;
+            const minWidth = Math.max(weeksCount * 60, 600);
+            
+            canvas.width = minWidth;
+            canvas.height = 350;
+            canvas.style.width = minWidth + 'px';
+            canvas.style.height = '350px';
+
+            charts.weekly = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.weeklyData.map(w => `S${w.week}`),
+                    datasets: [
+                        {
+                            label: 'Prévu',
+                            data: data.weeklyData.map(w => w.totalPrev),
+                            backgroundColor: '#3b82f6',
+                            borderRadius: 4
+                        },
+                        {
+                            label: 'Réalisé',
+                            data: data.weeklyData.map(w => w.totalReal),
+                            backgroundColor: '#10b981',
+                            borderRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: false,
+                    maintainAspectRatio: false,
+                    layout: {
+                        padding: {
+                            top: 30
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                padding: 8
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                precision: 0
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        },
+                        tooltip: {
+                            enabled: true
+                        }
+                    }
+                },
+                plugins: [{
+                    id: 'barValueLabels',
+                    afterDatasetsDraw: function(chart) {
+                        const ctx = chart.ctx;
+                        chart.data.datasets.forEach((dataset, datasetIndex) => {
+                            const meta = chart.getDatasetMeta(datasetIndex);
+                            if (!meta.hidden) {
+                                meta.data.forEach((bar, index) => {
+                                    const data = dataset.data[index];
+                                    
+                                    if (data > 0) {
+                                        ctx.fillStyle = dataset.backgroundColor;
+                                        ctx.font = 'bold 12px Arial';
+                                        ctx.textAlign = 'center';
+                                        ctx.textBaseline = 'bottom';
+                                        
+                                        const x = bar.x;
+                                        const y = bar.y - 5;
+                                        
+                                        ctx.fillText(data, x, y);
+                                    }
+                                });
+                            }
+                        });
+                    }
+                }]
+            });
+
+            setTimeout(() => {
+                centerOnCurrentWeek(data);
+            }, 100);
+        }
+
+        function centerOnCurrentWeek(data) {
+            const wrapper = document.querySelector('#weeklyChart').parentElement;
+            const today = new Date();
+            
+            const startOfYear = new Date(today.getFullYear(), 0, 1);
+            const daysSinceStart = Math.floor((today - startOfYear) / (24 * 60 * 60 * 1000));
+            const currentWeekNumber = Math.ceil((daysSinceStart + startOfYear.getDay() + 1) / 7);
+            
+            let currentWeekIndex = -1;
+            for (let i = 0; i < data.weeklyData.length; i++) {
+                if (data.weeklyData[i].week >= currentWeekNumber) {
+                    currentWeekIndex = i;
+                    break;
+                }
+            }
+            
+            if (currentWeekIndex === -1) {
+                for (let i = data.weeklyData.length - 1; i >= 0; i--) {
+                    if (data.weeklyData[i].totalReal > 0) {
+                        currentWeekIndex = i;
+                        break;
+                    }
+                }
+            }
+            
+            if (currentWeekIndex === -1) {
+                currentWeekIndex = Math.floor(data.weeklyData.length / 2);
+            }
+            
+            const canvas = document.getElementById('weeklyChart');
+            const totalWidth = canvas.width;
+            const wrapperWidth = wrapper.clientWidth;
+            const weekWidth = totalWidth / data.weeklyData.length;
+            const targetPosition = (currentWeekIndex * weekWidth) - (wrapperWidth / 2) + (weekWidth / 2);
+            
+            wrapper.scrollLeft = Math.max(0, targetPosition);
+        }
+
+        function renderCumulChart(data) {
+            if (charts.cumul) {
+                charts.cumul.destroy();
+            }
+
+            const canvas = document.getElementById('cumulChart');
+            const ctx = canvas.getContext('2d');
+            
+            canvas.width = 600;
+            canvas.height = 350;
+            canvas.style.width = '100%';
+            canvas.style.height = '350px';
+
+            let cumulPrev = 0, cumulReal = 0;
+            const cumulData = data.weeklyData.map(w => {
+                cumulPrev += w.totalPrev;
+                cumulReal += w.totalReal;
+                return { cumulPrev, cumulReal };
+            });
+
+            charts.cumul = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.weeklyData.map(w => `S${w.week}`),
+                    datasets: [
+                        {
+                            label: 'Cumul Prévu',
+                            data: cumulData.map(d => d.cumulPrev),
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            tension: 0.3,
+                            fill: true
+                        },
+                        {
+                            label: 'Cumul Réalisé',
+                            data: cumulData.map(d => d.cumulReal),
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            tension: 0.3,
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                precision: 0
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderExtraCharts(data) {
+            const container = document.getElementById('extraCharts');
+            container.innerHTML = `
+                <div class="chart-card">
+                    <div class="chart-title">Répartition par Site</div>
+                    <div class="chart-wrapper">
+                        <canvas id="pieChart"></canvas>
+                    </div>
+                </div>
+            `;
+
+            if (charts.pie) charts.pie.destroy();
+
+            const sitesData = data.sites.map(site => {
+                const total = data.weeklyData.reduce((sum, w) => sum + (w.sites[site.name]?.real || 0), 0);
+                return { name: site.name, total };
+            }).filter(s => s.total > 0);
+
+            const canvas = document.getElementById('pieChart');
+            const ctx = canvas.getContext('2d');
+            
+            canvas.width = 600;
+            canvas.height = 350;
+            canvas.style.width = '100%';
+            canvas.style.height = '350px';
+
+            charts.pie = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: sitesData.map(s => s.name),
+                    datasets: [{
+                        data: sitesData.map(s => s.total),
+                        backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'right'
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.label || '';
+                                    const value = context.parsed || 0;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = ((value / total) * 100).toFixed(1);
+                                    return label + ': ' + value + ' (' + percentage + '%)';
+                                }
+                            }
+                        }
+                    }
+                },
+                plugins: [{
+                    id: 'percentageLabel',
+                    afterDatasetsDraw: function(chart) {
+                        const ctx = chart.ctx;
+                        chart.data.datasets.forEach((dataset, datasetIndex) => {
+                            const meta = chart.getDatasetMeta(datasetIndex);
+                            if (!meta.hidden) {
+                                const total = dataset.data.reduce((sum, value) => sum + value, 0);
+                                meta.data.forEach((element, index) => {
+                                    const data = dataset.data[index];
+                                    const percentage = ((data / total) * 100).toFixed(1);
+                                    
+                                    const position = element.tooltipPosition();
+                                    
+                                    ctx.fillStyle = 'white';
+                                    ctx.font = 'bold 14px Arial';
+                                    ctx.textAlign = 'center';
+                                    ctx.textBaseline = 'middle';
+                                    ctx.fillText(percentage + '%', position.x, position.y);
+                                });
+                            }
+                        });
+                    }
+                }]
+            });
+        }
+
+        function renderTable(data) {
+            const sitesPerf = data.sites.map(site => {
+                const totalPrev = data.weeklyData.reduce((sum, w) => sum + (w.sites[site.name]?.prev || 0), 0);
+                const totalReal = data.weeklyData.reduce((sum, w) => sum + (w.sites[site.name]?.real || 0), 0);
+                const taux = totalPrev > 0 ? Math.round((totalReal / totalPrev) * 100) : 0;
+                return { name: site.name, prev: totalPrev, real: totalReal, taux };
+            });
+
+            const tableHTML = `
+                <div class="chart-card">
+                    <div class="chart-title">Performance par Site</div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Site</th>
+                                <th>Total Prévu</th>
+                                <th>Total Réalisé</th>
+                                <th>Taux</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${sitesPerf.map(s => `
+                                <tr>
+                                    <td><strong>${s.name}</strong></td>
+                                    <td>${s.prev}</td>
+                                    <td>${s.real}</td>
+                                    <td><strong style="color: ${s.taux >= 100 ? '#10b981' : s.taux >= 80 ? '#3b82f6' : s.taux >= 50 ? '#f59e0b' : '#ef4444'}">${s.taux}%</strong></td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            document.getElementById('tableContainer').innerHTML = tableHTML;
+        }
+    </script>
+</body>
+</html>
